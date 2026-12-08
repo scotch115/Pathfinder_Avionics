@@ -218,12 +218,11 @@ void pdtpRx(char * packet_buffer, char * write_buff) {
   }
 
   char payload_string[256];
-  int str_n = sprintf(payload_string, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+  int str_n = sprintf(payload_string, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
         tmp, kpa, alt, hum, yaw, pch, rol, acx, acy, acz, yrc, prc, rrc, sn);
-  FILE * fptr = fopen(DATA_FILE, "a+");
   if (str_n > 0) {
-    fputs(payload_string, fptr);
-    printf("%s\n", payload_string);
+    strcpy(write_buff, payload_string);
+    printf("%s\n", write_buff);
   }
 }
 
@@ -256,7 +255,7 @@ void * serial_func(void* serial_param) {
 
     int fd = open(DATA_FILE, O_CREAT | O_APPEND | O_WRONLY, 0644);
     if (fd != -1) {
-      write(fd, write_buffer, DATA_LEN);
+      dprintf(fd, "%s\n", write_buffer);
       close(fd);
     }
   }

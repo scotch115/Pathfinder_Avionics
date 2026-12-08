@@ -8,20 +8,15 @@
 #include <Adafruit_Sensor.h>
 // #include <avr/dtostrf.h>
 #include "MPU6050_6Axis_MotionApps612.h"
-#include <RH_RF95.h>
+#include <RFM69.h>
 #include <PWMServo.h>
 #include <SimpleKalmanFilter.h>
 #include <SPI.h>
 
 // Import support files
-#include "flightConfiguration.h"
-#include "variables.h"
-#include "sensors.h"
-#include "auxiliary.h"
-#include "clk.h"
+#include <BLEP.h>
 #include "healthmonitor.h"
 #include "pbit.h"
-#include "pdtp.h"
 #include "rcs.h"
 
 /********************************************************************************/
@@ -31,29 +26,28 @@
 /********************************************************************************/
 
 void setup() {
-  // join I2C bus (I2Cdev library doesn't do this automatically)
-  #if I2CDEV_IMPLEMENTATION == I2CDEV_ARDUINO_WIRE
-    Wire.begin(0x73);  // 0x73 is the Big Endian value of 115, the flight computer address
-    // Wire.setClock(400000); // 400kHz I2C clock.
-    Wire.setClock(10000);  //? [4/24/2026] - 10kHz I2C clock. Not sure if this is too slow but 400 kHz seemed too fast.
-    // Wire.onReceive(pdtpRx);
-  // #elif I2CDEV_IMPLEMENTATION == I2CDEV_BUILTIN_FASTWIRE
-  //   Fastwire::setup(400, true); //? [4/24/2026] - what is the point of this?
-  #endif
+// join I2C bus (I2Cdev library doesn't do this automatically)
+// #if I2CDEV_IMPLEMENTATION == I2CDEV_ARDUINO_WIRE
+//   Wire.begin(0x73);  // 0x73 is the Big Endian value of 115, the flight computer address
+//   Wire.setClock(10000); 
+//   // Wire.onReceive(pdtpRx);
+// // #elif I2CDEV_IMPLEMENTATION == I2CDEV_BUILTIN_FASTWIRE
+// //   Fastwire::setup(400, true); //? [4/24/2026] - what is the point of this?
+// #endif
 
-  /*   Prep RMF95 for flight   */
+  /*   Prep RMF69 for flight   */
   // if (TELEMETRY == "ACTIVE") {
-  //   pinMode(RFM95_RST, OUTPUT);
-  //   digitalWrite(RFM95_RST, HIGH);
+  //   pinMode(MPU_RFM69_RST, OUTPUT);
+  //   digitalWrite(MPU_RFM69_RST, HIGH);
   // }
 
   Serial.begin(115200);
 
-  // Wait for serial to be available if board is in 'DEBUG' mode
-  #if (debug_state == 1)
-    while (!Serial) {
-    }
-  #endif
+// Wait for serial to be available if board is in 'DEBUG' mode
+#if (debug_state == 1)
+  while (!Serial) {
+  }
+#endif
 
   pbit();
 }
@@ -80,22 +74,22 @@ void loop() {
   hmTime = millis();
   missionTime = millis();
   #if (clock_enable == 1)
-    clk(); // Maybe clock should not interfere with hardware clock but instead just be used for the HM...
+    clk();  // Maybe clock should not interfere with hardware clock but instead just be used for the HM...
   #endif
 
-  switch(vehicleState) {
-    case ARMED: // 1Hz
+  switch (vehicleState) {
+    case ARMED:                 // 1Hz
       clockReadInterval = 500;  // When ARMED, beep/read to indicate high and low clock waves
       HM(clockReadInterval, 1000, false);
       flight_control();
       break;
-    case IDLE: // 2Hz
+    case IDLE:  // 2Hz
       clockReadInterval = 1000;
       HM(clockReadInterval, 1000, true);
       flight_control();
       // TODO - If flight computer is in 'IDLE' mode, lower to 2Hz to further improve battery performance
       break;
-    case DEEPSLEEP: // 5Hz
+    case DEEPSLEEP:  // 5Hz
       clockReadInterval = 5000;
       HM(clockReadInterval, 800, false);
       flight_control();
@@ -113,13 +107,15 @@ void loop() {
     case ERROR:
     case ABORT:
       // TODO - Probably need more than a Serial message here
-      Serial.println();Serial.println();
+      Serial.println();
+      Serial.println();
       Serial.println("ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR");
       Serial.println("!!!!!!!   POWER DOWN THE ROCKET AND BE SURE TO DISENGAGE THE MOTOR    !!!!!!!");
       Serial.println("!!!!!!!   EVALUATE FLIGHT COMPUTER AND CIRCUITRY BEFORE CONTINUING    !!!!!!!");
       Serial.println("!!!!!!!  ENSURE CONTINUITY ON ALL COMPONENTS BEFORE ATTEMPTING FLIGHT !!!!!!!");
       Serial.println("ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR ERROR");
-      Serial.println();Serial.println();
+      Serial.println();
+      Serial.println();
       blep(BUZZER_PIN, 311, 1000);
       break;
     case TOUCHDOWN:
@@ -136,8 +132,8 @@ void loop() {
       break;
     default:
       Serial.println("VEHICLE STATE UNKNOWN!");
-      delay(200); 
-      Serial.println("REVERTING STATE TO ARMED"); // TODO - Maybe store "last state" and revert to last "known good"? 
+      delay(200);
+      Serial.println("REVERTING STATE TO ARMED");  // TODO - Maybe store "last state" and revert to last "known good"?
       break;
   }
   // Temporarily increasing delay to support AELD driver development
@@ -155,7 +151,7 @@ void flight_control() {
   /********************************************/
   /********** CODE BELOW IS WIP ***************/
   /********************************************/
-  
+
   // Check if rocket has reached/passed apogee
   // getVehicleAltitude();
 

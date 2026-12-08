@@ -1,3 +1,15 @@
+#include <Arduino.h>
+#include <Wire.h>
+#include <I2Cdev.h>
+#include <Adafruit_BME280.h>
+#include <Adafruit_MPU6050.h>
+#include <Adafruit_Sensor.h>
+// #include <avr/dtostrf.h>
+#include <MPU6050_6Axis_MotionApps612.h>
+#include <RFM69.h>
+#include <PWMServo.h>
+#include <SimpleKalmanFilter.h>
+#include <SPI.h>
 /*************************************************************************************************************************************************************************/
 /*************************************************************************************************************************************************************************/
 /******************************************************************************** GLOBALS ********************************************************************************/
@@ -10,17 +22,36 @@
 /* -== TELEMETRY ==- */
 /* Pinouts */
 // LoRa Pin Assignments
-#define RFM95_CS 8
-#define RFM95_RST 4
-#define RFM95_INT 3
+#define MPU_RFM69_CS 10
+#define MPU_RFM69_RST 9
+#define MPU_RFM69_INT 18
+// #define MPU_RFM69_IRQN digitalPinToInterrupt(RFM69_INT)
+
+#define SPU_RFM69_CS 10
+#define SPU_RFM69_RST 11
+#define SPU_RFM69_INT 2
+#define SPU_RFM69_IRQN digitalPinToInterrupt(SPU_RFM69_INT)
 
 // RF Pin Assignments
-#define RF95_FREQ 915.0
+#define MPU_ID 115
+#define SPU_ID 130
+#define NETWORK_ID 150
+#define RF69_FREQ RF69_915MHZ
+#define RF69_FREQ_EXACT 915200200
+#define RF_ENCRYPT_KEY "mpuencryptionkey"
 
 // LoRa Radio Module Definition
-RH_RF95 rf95(RFM95_CS, RFM95_INT);
+// RH_RF69 MPU_rf69;
+// RH_RF69 SPU_rf69;
+RFM69 MPU_rf69(MPU_RFM69_CS, MPU_RFM69_RST, MPU_RFM69_INT);
+RFM69 SPU_rf69(SPU_RFM69_CS, SPU_RFM69_RST, SPU_RFM69_INT);
+//(MPU_RFM69_CS, MPU_RFM69_INT);
+// RH_RF69 SPU_rf69(SPU_RFM69_CS, SPU_RFM69_INT);
 
 /* -== IO ==- */
+// Chip Select for the Adalogger SD Card
+const int CS = 4;
+
 // Battery Voltage Pin Assignment(for collecting battery status)
 //#define VBATPIN A7
 
@@ -30,17 +61,17 @@ RH_RF95 rf95(RFM95_CS, RFM95_INT);
 // LED Pin Assignment
 #define LEDPIN 4
 
-// Servo Pin Assignments
-int servo0Pin = A1; // Top Right
-int servo1Pin = A14; // Top Left
-int servo2Pin = A0; // Bottom Right
-int servo3Pin = A3; // Bottom Left
+// // Servo Pin Assignments
+// int servo0Pin = A1; // Top Right
+// int servo1Pin = A14; // Top Left
+// int servo2Pin = A0; // Bottom Right
+// int servo3Pin = A3; // Bottom Left
 
-// Servo Definition
-PWMServo servo0;
-PWMServo servo1;
-PWMServo servo2;
-PWMServo servo3;
+// // Servo Definition
+// PWMServo servo0;
+// PWMServo servo1;
+// PWMServo servo2;
+// PWMServo servo3;
 
 /* -== SENSORS ==- */
 // Barometric Altimeter Definition
@@ -111,7 +142,7 @@ struct payloadPacket {
 
 union PDTP_Packet {
   payloadPacket payload;
-  byte bytes[sizeof(payload)];
+  uint8_t bytes[sizeof(payload)];
 };
 
 PDTP_Packet pldPkt;

@@ -4,6 +4,7 @@
 void pbit() {
   vehicleState = STARTUP;
   
+  Serial.println();
   Serial.println("+-----------------+");
   Serial.println("| FLIGHT CONFIG   |");
   Serial.println("+-----------------+");
@@ -217,28 +218,35 @@ void pbit() {
 
   #if (TELEMETRY == 1) 
     Serial.println();
-    Serial.println("LoRa Radio module found!");
+    Serial.println("Telemetry active! Checking for LoRa radio module.");
 
-    // Reset LoRa Module
-    digitalWrite(RFM95_RST, LOW);
-    delay(10);
-    digitalWrite(RFM95_RST, HIGH);
-    delay(10);
-
-    while (!rf95.init()) {
-      Serial.println("LoRa radio init failed");
-      Serial.println("Uncomment '#define SERIAL_DEBUG' in RH_RF95.cpp for detailed debug info");
+    if (!MPU_rf69.initialize(RF69_FREQ, MPU_ID, NETWORK_ID)) {
+      Serial.println("LoRa radio init FAIL");
+      Serial.println("Check radio config and inspect all wiring and physical connections!");
       while (1);
+    } else {
+      Serial.println("LoRa radio init SUCCESS");
     }
+
+    MPU_rf69.setHighPower();
+
+    #ifdef RF69_FREQ_EXACT
+      MPU_rf69.setFrequency(RF69_FREQ_EXACT);
+    #endif
+
+
+    delay(5000);
+    char buff[50];
+    sprintf(buff, "\nTransmitting at %lu Hz...", MPU_rf69.getFrequency());
+    Serial.println(buff);
+  
     Serial.println("LoRa radio initialized!");
+    
+    // MODE = 0; // SLEEP
+    // MODE = 4; // TX
+    MPU_rf69.setMode(4);
+    MPU_rf69.setPowerLevel(5);
 
-    if (!rf95.setFrequency(RF95_FREQ)) {
-      Serial.println("setFrequency failed");
-      while (1);
-    }
-    Serial.print("Frequency set to: "); Serial.println(RF95_FREQ);
-
-    rf95.setTxPower(23, false);
   #endif
   
   if (vehicleState != ERROR) {
