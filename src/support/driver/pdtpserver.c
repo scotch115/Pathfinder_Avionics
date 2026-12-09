@@ -17,7 +17,7 @@
 #include <termios.h>
 
 #define BUFFER_SIZE 256
-#define DEBUG 2
+#define DEBUG 0
 #define DATA_LEN 32
 #define DATA_FILE "/var/tmp/pdtpserverdata"
 
@@ -319,90 +319,96 @@ int main(int argc, char *argv[]) {
   int serial_fd;
   const char *port_path = "/dev/ttyACM0";
 
-  serial_fd = open(port_path, O_RDWR | O_NOCTTY | O_NONBLOCK);
-  if (serial_fd == -1) {
-    perror("Failed to open serial port");
-    return EXIT_FAILURE;
-  }
-  printf("Serial port opened successfully (fd: %d)\n", serial_fd);
-
-  serial_port_init(serial_fd);
-  serial_port_config(serial_fd);
-
-  fd_set read_fds;
-  struct timeval timeout;
-  int ret;
-
+  // Continue to loop until we can access the serial port
   while(1) {
-    // Check to see if we can still open/access the serial port
-    int check_port;
-    if ((check_port = open(port_path, O_RDWR | O_NOCTTY | O_NONBLOCK) == -1)) {
-      close(check_port);
-      close(serial_fd);
-      printf("SERIAL PORT UNAVAILABLE!\nQuitting.");
-      break;
-    }
+    serial_fd = open(port_path, O_RDWR | O_NOCTTY | O_NONBLOCK);
+    if (serial_fd == -1) {
+      perror("Failed to open serial port");
+      sleep(1);
+      // return 0;
+      // return EXIT_FAILURE;
+    } else {
+      printf("Serial port opened successfully (fd: %d)\n", serial_fd);
 
-    // Close serial port check fd
-    close(check_port);
-    // Clear and initialize read set
-    FD_ZERO(&read_fds);
-    FD_SET(serial_fd, &read_fds);
+      serial_port_init(serial_fd);
+      serial_port_config(serial_fd);
 
-    // Set timeout (1 second)
-    timeout.tv_sec = 1;
-    timeout.tv_usec = 0;
+      fd_set read_fds;
+      struct timeval timeout;
+      int ret;
 
-    // Wait for activity or timeout
-    ret = select(serial_fd + 1, &read_fds, NULL, NULL, &timeout);
-    if (ret == -1) {
-      perror("select failed");
-      break;
-    } else if (ret == 0) {
-      // Timeout: no data received
-      printf("Timeout: no data available\n");
-      continue;
-    }
+      while(1) {
+        // Check to see if we can still open/access the serial port
+        int check_port;
+        if ((check_port = open(port_path, O_RDWR | O_NOCTTY | O_NONBLOCK) == -1)) {
+          close(check_port);
+          close(serial_fd);
+          printf("SERIAL PORT UNAVAILABLE!\nQuitting.");
+          break;
+        }
 
-    if (FD_ISSET(serial_fd, &read_fds)) {
-      printf("Data available on the serial port!\n");
-      // Read data / create thread
-      pthread_t thread;
-      struct serial_thread * serialThread = malloc(sizeof(struct serial_thread));
-      if (serialThread == NULL) {
-        sysPrint(1, "Could not allocate memory for socket thread!");
-        return false;
-      }
+        // Close serial port check fd
+        close(check_port);
+        // Clear and initialize read set
+        FD_ZERO(&read_fds);
+        FD_SET(serial_fd, &read_fds);
 
-      serialThread->thread_lock = &mutex;
-      serialThread->thread_complete = false;
-      serialThread->serial_port_fd = serial_fd;
-      serialThread->thread = &thread;
-      serialThread->thread_id = threadNum;
+        // Set timeout (1 second)
+        timeout.tv_sec = 1;
+        timeout.tv_usec = 0;
 
-      int threadStatus = pthread_create(&thread, NULL, &serial_func, serialThread);
-      if (threadStatus != 0) {
-        sysPrint(1, "Thread(s) not created!");
-        free(serialThread);
-        return 1;
-      }
+        // Wait for activity or timeout
+        ret = select(serial_fd + 1, &read_fds, NULL, NULL, &timeout);
+        if (ret == -1) {
+          perror("select failed");
+          break;
+        // } else if (ret == 0) {
+          // Timeout: no data received
+          // printf("Timeout: no data available\n");
+          // continue;
+        }
 
-      struct connectionList * connection = malloc(sizeof(struct connectionList));
-      if (connection == NULL) {
-        sysPrint(1, "Could not allocate memory for connectionList!");
-        return 1;
-      }
+        if (FD_ISSET(serial_fd, &read_fds)) {
+          printf("Data available on the serial port!\n");
+          // Read data / create thread
+          pthread_t thread;
+          struct serial_thread * serialThread = malloc(sizeof(struct serial_thread));
+          if (serialThread == NULL) {
+            sysPrint(1, "Could not allocate memory for socket thread!");
+            return false;
+          }
 
-      struct connectionList *cur;
-      connection->thread = serialThread;
+          serialThread->thread_lock = &mutex;
+          serialThread->thread_complete = false;
+          serialThread->serial_port_fd = serial_fd;
+          serialThread->thread = &thread;
+          serialThread->thread_id = threadNum;
 
-      SLIST_INSERT_HEAD(&head, connection, entries);
+          int threadStatus = pthread_create(&thread, NULL, &serial_func, serialThread);
+          if (threadStatus != 0) {
+            sysPrint(1, "Thread(s) not created!");
+            free(serialThread);
+            return 1;
+          }
 
-      threadNum += 1;
+          struct connectionList * connection = malloc(sizeof(struct connectionList));
+          if (connection == NULL) {
+            sysPrint(1, "Could not allocate memory for connectionList!");
+            return 1;
+          }
 
-      SLIST_FOREACH(cur, &head, entries) {
-        if (cur->thread->thread_complete == 1) {
-          pthread_join(*cur->thread->thread, NULL);
+          struct connectionList *cur;
+          connection->thread = serialThread;
+
+          SLIST_INSERT_HEAD(&head, connection, entries);
+
+          threadNum += 1;
+
+          SLIST_FOREACH(cur, &head, entries) {
+            if (cur->thread->thread_complete == 1) {
+              pthread_join(*cur->thread->thread, NULL);
+            }
+          }
         }
       }
     }

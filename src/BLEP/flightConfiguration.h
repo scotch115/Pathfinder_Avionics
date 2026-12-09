@@ -1,6 +1,6 @@
 // System Settings //
 #define debug_state 0
-#define mute 1
+#define mute 0
 #define clock_enable 1
 // #define verboseLogs 0
 
